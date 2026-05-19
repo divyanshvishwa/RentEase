@@ -1,0 +1,41 @@
+# Render.com blueprint for the RentEase backend.
+# After pushing to GitHub, in Render: New + → Blueprint → connect repo → it picks this up.
+services:
+  - type: web
+    name: rentease-api
+    runtime: node
+    region: singapore # match your Neon region for low latency
+    plan: free
+    autoDeploy: true
+    # Install workspace deps, generate Prisma Client, build server.
+    buildCommand: npm install && npm run prisma:generate && npm run build -w server
+    # Apply pending migrations on every deploy, then start.
+    startCommand: npm run prisma:deploy && npm run start -w server
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PREFIX
+        value: /api/v1
+      # Set these in the Render dashboard after first deploy:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_EXPIRES_IN
+        value: 15m
+      - key: JWT_REFRESH_EXPIRES_IN
+        value: 7d
+      - key: BCRYPT_SALT_ROUNDS
+        value: "12"
+      - key: RATE_LIMIT_WINDOW_MS
+        value: "900000"
+      - key: RATE_LIMIT_MAX
+        value: "300"
+      - key: LOG_LEVEL
+        value: info
+      # Set this to your Vercel URL after the frontend deploys.
+      - key: CORS_ORIGIN
+        sync: false

@@ -1,0 +1,247 @@
+// RentEase – Prisma schema
+// Normalized schema with role-based users, products, rental plans,
+// orders, rentals, maintenance, and addresses. Soft-delete via `deletedAt`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  VENDOR
+  ADMIN
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+  OUT_OF_STOCK
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum RentalStatus {
+  ACTIVE
+  RETURNED
+  OVERDUE
+  CANCELLED
+}
+
+enum MaintenanceStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  phone        String?
+  role         Role     @default(USER)
+  isActive     Boolean  @default(true)
+
+  addresses           Address[]
+  products            Product[]            @relation("VendorProducts")
+  orders              Order[]
+  rentals             Rental[]
+  maintenanceRequests MaintenanceRequest[]
+  refreshTokens       RefreshToken[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([role])
+  @@index([deletedAt])
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Address {
+  id         String  @id @default(cuid())
+  userId     String
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  postalCode String
+  country    String  @default("IN")
+  isDefault  Boolean @default(false)
+
+  ordersAsShipping Order[] @relation("OrderShippingAddress")
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([userId])
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  products    Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([slug])
+}
+
+model Product {
+  id          String        @id @default(cuid())
+  vendorId    String
+  vendor      User          @relation("VendorProducts", fields: [vendorId], references: [id])
+  categoryId  String
+  category    Category      @relation(fields: [categoryId], references: [id])
+  name        String
+  slug        String        @unique
+  description String
+  images      String[]      @default([])
+  // Base monthly price in minor units (paise/cents)
+  basePrice   Int
+  deposit     Int           @default(0)
+  stock       Int           @default(0)
+  status      ProductStatus @default(ACTIVE)
+
+  rentalPlans RentalPlan[]
+  orderItems  OrderItem[]
+  rentals     Rental[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([vendorId])
+  @@index([categoryId])
+  @@index([status])
+  @@index([deletedAt])
+}
+
+model RentalPlan {
+  id           String  @id @default(cuid())
+  productId    String
+  product      Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // Tenure in months
+  tenureMonths Int
+  // Total price for the tenure (minor units)
+  price        Int
+  isActive     Boolean @default(true)
+
+  orderItems OrderItem[]
+  rentals    Rental[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([productId, tenureMonths])
+  @@index([productId])
+}
+
+model Order {
+  id                String      @id @default(cuid())
+  userId            String
+  user              User        @relation(fields: [userId], references: [id])
+  shippingAddressId String
+  shippingAddress   Address     @relation("OrderShippingAddress", fields: [shippingAddressId], references: [id])
+  status            OrderStatus @default(PENDING)
+  // Sums in minor units
+  subtotal          Int
+  depositTotal      Int
+  total             Int
+  deliveryDate      DateTime
+
+  items   OrderItem[]
+  rentals Rental[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model OrderItem {
+  id           String     @id @default(cuid())
+  orderId      String
+  order        Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product    @relation(fields: [productId], references: [id])
+  rentalPlanId String
+  rentalPlan   RentalPlan @relation(fields: [rentalPlanId], references: [id])
+  quantity     Int        @default(1)
+  unitPrice    Int
+  deposit      Int
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Rental {
+  id           String       @id @default(cuid())
+  orderId      String
+  order        Order        @relation(fields: [orderId], references: [id])
+  userId       String
+  user         User         @relation(fields: [userId], references: [id])
+  productId    String
+  product      Product      @relation(fields: [productId], references: [id])
+  rentalPlanId String
+  rentalPlan   RentalPlan   @relation(fields: [rentalPlanId], references: [id])
+  startDate    DateTime
+  endDate      DateTime
+  status       RentalStatus @default(ACTIVE)
+
+  maintenanceRequests MaintenanceRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([productId])
+  @@index([status])
+}
+
+model MaintenanceRequest {
+  id          String            @id @default(cuid())
+  rentalId    String
+  rental      Rental            @relation(fields: [rentalId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User              @relation(fields: [userId], references: [id])
+  description String
+  status      MaintenanceStatus @default(OPEN)
+  resolution  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([rentalId])
+  @@index([status])
+}
