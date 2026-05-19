@@ -7,14 +7,17 @@ services:
     region: singapore # match your Neon region for low latency
     plan: free
     autoDeploy: true
-    # Install workspace deps, generate Prisma Client, build server.
-    buildCommand: npm install && npm run prisma:generate && npm run build -w server
+    # Install workspace deps (incl. devDeps so TS/types are present), generate Prisma Client, build server.
+    buildCommand: npm install --include=dev && npm run prisma:generate && npm run build -w server
     # Apply pending migrations on every deploy, then start.
     startCommand: npm run prisma:deploy && npm run start -w server
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
+      # Ensure devDependencies (TypeScript, @types/*) install on Render despite NODE_ENV=production.
+      - key: NPM_CONFIG_PRODUCTION
+        value: "false"
       - key: API_PREFIX
         value: /api/v1
       # Set these in the Render dashboard after first deploy:
