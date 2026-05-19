@@ -35,6 +35,11 @@ export const createApp = (): Express => {
     app.use(morgan("dev", { stream: httpLoggerStream }));
   }
 
+  // Health check (used by Render and uptime monitors). Must be public + unrated.
+  app.get("/health", (_req, res) => {
+    res.status(200).json({ status: "ok", uptime: process.uptime() });
+  });
+
   app.use(env.API_PREFIX, apiLimiter, routes);
   app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
