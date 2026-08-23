@@ -40,6 +40,18 @@ export const createApp = (): Express => {
     res.status(200).json({ status: "ok", uptime: process.uptime() });
   });
 
+  // Welcome route at root /
+  app.get("/", (_req, res) => {
+    res.status(200).json({
+      name: "RentEase API",
+      message: "Welcome to RentEase API server",
+      status: "online",
+      docs: "/docs",
+      health: "/health",
+      apiPrefix: env.API_PREFIX,
+    });
+  });
+
   app.use(env.API_PREFIX, apiLimiter, routes);
   app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiSpec));
 

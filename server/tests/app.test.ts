@@ -5,6 +5,13 @@ import { createApp } from "../src/app";
 describe("App bootstrapping", () => {
   const app = createApp();
 
+  it("GET / returns 200 with API info", async () => {
+    const res = await request(app).get("/");
+    expect(res.status).toBe(200);
+    expect(res.body.name).toBe("RentEase API");
+    expect(res.body.status).toBe("online");
+  });
+
   it("GET /api/v1/health returns 200", async () => {
     const res = await request(app).get("/api/v1/health");
     expect(res.status).toBe(200);
