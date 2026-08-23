@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   title: "RentEase – Rent furniture & appliances",
   description:
     "Flexible monthly rentals for furniture and home appliances. Pick a tenure, get free delivery, no long-term commitments.",
+  icons: {
+    icon: "/icon.svg",
+    shortcut: "/favicon.ico",
+    apple: "/icon.svg",
+  },
 };
 
 export default function RootLayout({
