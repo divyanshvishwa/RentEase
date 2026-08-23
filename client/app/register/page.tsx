@@ -32,7 +32,11 @@ export default function RegisterPage() {
 
   const onSubmit = async (values: FormValues) => {
     try {
-      const result = await authService.register(values);
+      const payload = {
+        ...values,
+        phone: values.phone?.trim() ? values.phone.trim() : undefined,
+      };
+      const result = await authService.register(payload);
       setSession(result.user, result.accessToken, result.refreshToken);
       toast.success("Account created");
       router.push("/dashboard");

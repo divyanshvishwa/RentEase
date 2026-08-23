@@ -9,11 +9,15 @@ export const registerSchema = z.object({
     .max(128),
   name: z.string().min(2).max(100),
   phone: z
-    .string()
-    .min(7)
-    .max(20)
-    .regex(/^[+0-9\-\s]+$/)
-    .optional(),
+    .preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z
+        .string()
+        .min(7, "Phone number must be at least 7 characters")
+        .max(20, "Phone number must not exceed 20 characters")
+        .regex(/^[+0-9\-\s]+$/, "Invalid phone number format")
+        .optional()
+    ),
   role: z.enum([Role.USER, Role.VENDOR]).optional(),
 });
 

@@ -79,7 +79,20 @@ export async function apiRequest<T>(config: AxiosRequestConfig): Promise<T> {
   } catch (err) {
     if (axios.isAxiosError(err)) {
       const body = err.response?.data as ApiResponse<T> | undefined;
-      if (body && "error" in body) throw new Error(body.error.message);
+      if (body && "error" in body) {
+        const errorObj = body.error as { message?: string; details?: Record<string, string[] | string> };
+        if (errorObj.details && typeof errorObj.details === "object") {
+          const detailMsgs = Object.entries(errorObj.details)
+            .flatMap(([field, msgs]) =>
+              Array.isArray(msgs) ? msgs.map((m) => `${field}: ${m}`) : [`${field}: ${msgs}`]
+            )
+            .join(", ");
+          if (detailMsgs) {
+            throw new Error(`${errorObj.message || "Validation failed"} (${detailMsgs})`);
+          }
+        }
+        throw new Error(errorObj.message || "Request failed");
+      }
       throw new Error(err.message);
     }
     throw err;
